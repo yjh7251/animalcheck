@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>번호 조회 — 백신·체중</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--muted:#6b7280;--line:#e5e7eb;--bio:#0f766e;--bio-bg:#e6f4f1;--opt:#1d4ed8;--opt-bg:#e8eefc;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:460px;margin:0 auto;padding:28px 18px 40px}
+h1{font-size:20px;margin:0 0 4px}p.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+.search{display:flex;gap:8px}
+input{flex:1;font-size:28px;padding:14px 16px;border:2px solid var(--line);border-radius:12px;background:#fff;text-align:center;outline:none}
+input:focus{border-color:#94a3b8}
+.result{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;min-height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.num{font-size:15px;color:var(--muted)}.grp{font-size:30px;font-weight:700;margin:6px 0;padding:4px 16px;border-radius:999px}
+.grp.b{color:var(--bio);background:var(--bio-bg)}.grp.o{color:var(--opt);background:var(--opt-bg)}
+.wt{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums}.wt small{font-size:20px;color:var(--muted);font-weight:500}
+.none{color:var(--warn);font-size:17px}.hint{color:var(--muted);font-size:15px}
+details{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600;font-size:15px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}th{color:var(--muted);font-weight:600;cursor:pointer}
+tr.hit td{background:#fff7d6}
+.stats{display:flex;gap:10px;margin-top:14px}.stat{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-size:13px;color:var(--muted)}.stat b{display:block;font-size:18px;color:var(--ink)}
+</style></head><body><main>
+<h1>번호 조회</h1><p class="sub">이표 번호를 입력하면 백신 종류와 체중이 나옵니다.</p>
+<div class="search"><input id="q" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="번호 입력" autofocus autocomplete="off"></div>
+<div class="result" id="out"><div class="hint">번호를 입력하세요</div></div>
+<div class="stats" id="stats"></div>
+<details><summary>전체 목록 보기</summary><table><thead><tr><th data-k="n">번호</th><th data-k="g">백신</th><th data-k="w">체중 (kg)</th></tr></thead><tbody id="tb"></tbody></table></details>
+</main>
+<script>
+const DATA={"70": ["바이오", 137], "16": ["옵티팜", 136], "26": ["바이오", 136], "33": ["옵티팜", 133], "29": ["바이오", 135], "55": ["옵티팜", 133], "75": ["바이오", 135], "15": ["옵티팜", 132], "11": ["바이오", 134], "31": ["옵티팜", 132], "2": ["바이오", 125], "37": ["옵티팜", 132], "88": ["바이오", 125], "48": ["옵티팜", 130], "28": ["바이오", 124], "5": ["옵티팜", 129], "67": ["바이오", 124], "34": ["옵티팜", 129], "9": ["바이오", 123], "25": ["옵티팜", 126], "36": ["바이오", 123], "42": ["옵티팜", 124], "21": ["바이오", 122], "52": ["옵티팜", 124], "74": ["바이오", 122], "32": ["옵티팜", 123], "73": ["바이오", 119], "44": ["옵티팜", 123], "43": ["바이오", 118], "45": ["옵티팜", 119], "56": ["바이오", 118], "59": ["옵티팜", 116], "71": ["바이오", 116], "47": ["옵티팜", 115], "78": ["바이오", 116], "58": ["옵티팜", 115], "8": ["바이오", 108], "61": ["옵티팜", 109], "51": ["바이오", 108], "79": ["옵티팜", 105], "14": ["옵티팜", 134], "86": ["옵티팜", 132], "57": ["옵티팜", 131], "19": ["옵티팜", 130], "1": ["옵티팜", 129], "3": ["옵티팜", 128], "84": ["옵티팜", 127], "46": ["옵티팜", 122], "20": ["옵티팜", 121], "39": ["옵티팜", 120], "41": ["옵티팜", 118], "60": ["옵티팜", 115], "10": ["옵티팜", 114], "90": ["옵티팜", 114], "12": ["옵티팜", 113], "17": ["옵티팜", 112], "76": ["옵티팜", 112], "24": ["옵티팜", 106], "35": ["옵티팜", 103], "66": ["옵티팜", 103]};
+const rows=Object.entries(DATA).map(([n,[g,w]])=>({n:+n,g,w}));
+const q=document.getElementById('q'),out=document.getElementById('out'),tb=document.getElementById('tb');
+let sortK='w',dir=-1;
+function render(hit){const s=[...rows].sort((a,b)=>sortK==='g'?dir*a.g.localeCompare(b.g)||b.w-a.w:dir*(a[sortK]-b[sortK]));
+tb.innerHTML=s.map(r=>`<tr class="${r.n===hit?'hit':''}"><td>${r.n}</td><td>${r.g}</td><td>${r.w}</td></tr>`).join('');}
+document.querySelectorAll('th').forEach(th=>th.onclick=()=>{const k=th.dataset.k;dir=sortK===k?-dir:(k==='w'?-1:1);sortK=k;render(+q.value)});
+function show(){const v=q.value.replace(/\D/g,'');if(v!==q.value)q.value=v;
+if(!v){out.innerHTML='<div class="hint">번호를 입력하세요</div>';render();return}
+const r=DATA[v];
+if(!r){out.innerHTML=`<div class="num">${v}번</div><div class="none">목록에 없는 번호입니다</div>`;render();return}
+const [g,w]=r;out.innerHTML=`<div class="num">${v}번</div><div class="grp ${g==='바이오'?'b':'o'}">${g}</div><div class="wt">${w}<small> kg</small></div>`;render(+v)}
+q.addEventListener('input',show);
+const st=g=>{const a=rows.filter(r=>r.g===g);return `<div class="stat">${g}<b>${a.length}두</b>평균 ${(a.reduce((s,r)=>s+r.w,0)/a.length).toFixed(1)} kg</div>`};
+document.getElementById('stats').innerHTML=st('바이오')+st('옵티팜');
+render();
+</script></body></html>
